@@ -1234,6 +1234,26 @@ const TRACK_SAMPLES = 30;       // ~30s of history at Sauce's 1Hz tick
 const TRACK_STALE_MS = 60000;
 const COOLDOWNS = { ATTACK: 45000, CRACKING: 60000, GAP_OPENING: 30000, GAP_CLOSING: 30000, CATCH: 45000, DROPPED: 60000 };
 const SCORES = { ATTACK: 10, CATCH: 8, DROPPED: 8, CRACKING: 7, GAP_OPENING: 6, GAP_CLOSING: 6 };
+
+/**
+ * Kinds worth SAYING but not worth a call of their own.
+ *
+ * GAP_OPENING/GAP_CLOSING fire when one rider's gap moves three seconds in ten
+ * — per rider, on a 30s cooldown. In any group that is true of somebody almost
+ * continuously: it is pack dynamics, not an event. So `best >= 6` in
+ * shouldFireNow() was satisfied essentially all the time and its "moderate
+ * event, wait 25s" branch degenerated into a 25-second metronome. The service
+ * logs for a 41-minute ride show 78 calls at a near-perfect 31s spacing — that
+ * branch plus the stream — which is the whole anonymous monthly allowance in
+ * one ride, and it meant an ATTACK arrived as the third line of an EVENTS block
+ * behind two gap drifts instead of getting a line to itself.
+ *
+ * They stay in `pendingEvents`: buildEventsText() still puts them in the
+ * prompt, so the announcer can describe a gap while it is speaking anyway.
+ * They just no longer BUY the call.
+ */
+const CONTEXT_ONLY = new Set(['GAP_OPENING', 'GAP_CLOSING']);
+
 const cooldowns = new Map();
 
 function nameOf(rider) {
@@ -1394,7 +1414,12 @@ function shouldFireNow(now) {
     recentCallTimes = recentCallTimes.filter(t => now - t < 60000);
     if (recentCallTimes.length >= 8) return false;
 
-    const best = pendingEvents.reduce((m, e) => Math.max(m, e.score), 0);
+    // CONTEXT_ONLY kinds are skipped: they are near-continuous in a group, so
+    // counting them here turned the second branch into a 25-second clock. The
+    // score gates stay as they are — they are the tier policy, and a future
+    // kind scored 6 that IS worth a call should still trip them.
+    const best = pendingEvents.reduce(
+        (m, e) => CONTEXT_ONLY.has(e.kind) ? m : Math.max(m, e.score), 0);
     if (best >= 10) return true;
     if (best >= 6 && sinceLast > 25000) return true;
 

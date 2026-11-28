@@ -34,6 +34,7 @@ scripts/prompt-migration-test.mjs  legacy voice ids land where they should
 scripts/data-fields-test.mjs       every Data Fields control is read; the powerMode migration
 scripts/voice-machines-test.mjs    the mod on Windows voices, non-English voices and none at all
 scripts/byok-gate-test.mjs         the account requirement for your own key, incl. a service that has no accounts
+scripts/cadence-test.mjs           what buys a commentary call, driven by a clock the test owns
 scripts/prompt-parity-test.mjs     the mod and the service define the same voices
 scripts/prompt-library-test.mjs    the library's storage rules, driven directly
 scripts/prompt-updates-test.mjs    the update check, against the real service handler
@@ -223,8 +224,11 @@ Both HTML files import the same module and call different entry points:
   mute. `listVoices()` prefers English but falls back to *every* voice when there is none: the
   `/^en/i` filter alone was a silent kill switch on a non-English Windows, where it emptied the
   list, `pickVoice()` returned null and nothing ever said why. `PREFERRED_VOICES` names Apple's
-  then Microsoft's; every name in it is a preference that falls through harmlessly. Nothing in this
-  repo has run on Windows — `voice-machines-test.mjs` models it, it does not prove it.
+  then Microsoft's; every name in it is a preference that falls through harmlessly.
+  `voice-machines-test.mjs` models a Windows voice list; it does not prove one. The mod itself
+  HAS now run on Windows — the service logged a ride from `SauceforZwift/2.3.4 ...
+  Electron/41.7.0 (Windows NT 10.0; Win64)` on 22 Nov 2026 — but nothing has confirmed which
+  voice spoke there, or whether one did.
 - **`speak(text, {force})` returns the utterance, and Test Voice must never write `ttsEnabled`.**
   It used to set it true, speak, and set it back false: two store writes that woke both windows'
   listeners and flickered the overlay's mute button on every press. The returned utterance is how
@@ -253,6 +257,21 @@ Both HTML files import the same module and call different entry points:
   longest-silence floor when events are on and a plain timer when they are not. Read it only
   through `clockSeconds()`, and test manual with `isManualOnly()` — never `updateInterval === 0`,
   which is what let the overlay print "Manual only" over eight paid calls a minute.
+- **A detected event is not automatically worth a call: see `CONTEXT_ONLY`.** `GAP_OPENING` and
+  `GAP_CLOSING` fire when one rider's gap moves three seconds in ten, which in a group is true of
+  somebody almost continuously. Scoring 6, they satisfied `shouldFireNow()`'s "moderate event,
+  wait 25s" branch on essentially every tick, so event-driven mode *was* a 25-second metronome —
+  the live service logged a 41-minute ride as 78 calls at a near-perfect 31s spacing, the whole
+  anonymous monthly allowance in one ride, with an ATTACK arriving third in an EVENTS block behind
+  two gap drifts. They stay in `pendingEvents` and still reach the prompt; they no longer buy the
+  call. The score gates are untouched — they are the tier policy, and a future kind scored 6 that
+  IS worth a call should still trip them.
+- **A cadence test has to own the clock.** `overlay-boot-test.mjs` drives `nearby` in a tight
+  loop, so every sample carries the same millisecond, `sampleAgo()` never finds a reading ten
+  seconds old and `detectEvents()` never reaches its gap branch at all — which is why the
+  metronome above survived twelve test suites. `cadence-test.mjs` replaces `Date.now` and ticks
+  one simulated second at a time; it is the only test where the thresholds and cooldowns are
+  real.
 - **`store.get(k) || fallback` swallows a meaningful `0`.** `parseInt(get('updateInterval') || 60, 10)`
   read a stored 0 as 60 and started a minute timer under the one setting that exists to stop
   unasked-for calls. Use `?? fallback` when 0 is a real value, and put the `|| 0` after the parse.
