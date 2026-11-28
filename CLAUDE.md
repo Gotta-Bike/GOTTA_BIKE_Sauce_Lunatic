@@ -288,6 +288,16 @@ Both HTML files import the same module and call different entry points:
 - Anthropic's rates live in **one** place the mod bills from: `anthropic.models` in
   `providers.mjs`, per 1K. The settings window carries only the one-line summary beside the
   Model select; the full per-1M table is on the service's help page and must stay in step.
+- **Test fixtures must not look like real credentials.** `isConfigured` for every provider is
+  `!!get(key)` — nothing validates a prefix or a length — so a fixture shaped like
+  `sk-ant-api03-<words>` bought nothing and tripped GitGuardian's high-entropy detector on a
+  push. They are `fake-anthropic-key[-label]` and `fake-gemini-key` now. The one exception that
+  must keep its shape is the rider-facing `placeholder="sk-ant-api03-..."` in
+  `announcer-settings.html`: that is the format hint, and literal dots carry no entropy.
+  The `lun_`/`luna_` service tokens DO keep their prefixes — `tokenKind()` and the paste field
+  branch on them — but they are low-entropy words, not secrets.
+  Do not answer a scanner finding with a path-wide ignore for `scripts/`: a real key pasted into
+  a test while debugging is exactly what the scanner is for.
 - Keys with a leading `/` are **global and shared across all mods** on the Sauce
   origin. That is why `ATHLETE_DATA_KEY` can read GOTTA.BIKE's imported data, and
   why our own counters must NOT reuse GOTTA's key strings.

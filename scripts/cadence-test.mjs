@@ -126,7 +126,7 @@ function run(settings, extra = {}) {
 
 // A key, so isProviderConfigured() is true; events on; no clock at all, so the
 // ONLY thing that can buy a call is an event.
-const EVENTS_ONLY = { claudeApiKey: 'sk-ant-api03-cadence', aiProvider: 'anthropic',
+const EVENTS_ONLY = { claudeApiKey: 'fake-anthropic-key-cadence', aiProvider: 'anthropic',
     eventDriven: true, updateInterval: 0, minInterval: 12 };
 
 // ---------------------------------------------------------------------------

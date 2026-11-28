@@ -111,7 +111,7 @@ check('testing with no key says what to paste', el('api-test-status').textConten
     el('api-test-status').textContent);
 
 section('F04: a saved key is "not tested", not "Connected"');
-settingsStore.set('claudeApiKey', 'sk-ant-api03-not-a-real-key');
+settingsStore.set('claudeApiKey', 'fake-anthropic-key');
 check('the box says saved, not tested', el('api-status-text').textContent === 'Key saved — not tested',
     el('api-status-text').textContent);
 check('still not green', el('api-info').className === 'api-info untested', el('api-info').className);
@@ -219,7 +219,7 @@ section('G06: a test that hangs is bounded, cancellable and legible');
 settingsStore.set('claudeApiKey', '');
 check('clearing the key returns to Not configured',
     /Not configured/.test(el('api-status-text').textContent), el('api-status-text').textContent);
-settingsStore.set('claudeApiKey', 'sk-ant-api03-not-a-real-key');
+settingsStore.set('claudeApiKey', 'fake-anthropic-key');
 
 section('the provider visibility pass ran');
 // Earlier sections drive the hosted path, so say which provider this is
@@ -284,7 +284,7 @@ section('your own API key needs an account, but an existing one is not taken awa
 
     // The upgrade case: a rider who already had a key, and no account.
     settingsStore.set(TOKEN_KEY, '');
-    settingsStore.set('claudeApiKey', 'sk-ant-api03-already-theirs');
+    settingsStore.set('claudeApiKey', 'fake-anthropic-key-already-theirs');
     fire(sel, 'change');
     check('a key stored before the gate existed keeps its provider',
         opt('anthropic').disabled === false);

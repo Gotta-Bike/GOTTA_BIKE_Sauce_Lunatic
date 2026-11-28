@@ -101,7 +101,7 @@ for (const st of STATES) {
     const errors = [];
     page.on('pageerror', e => errors.push(String(e)));
     await page.addInitScript(seed => { window.__SEED = seed; },
-        { aiProvider: 'anthropic', claudeApiKey: 'sk-ant-api03-EXAMPLE', backgroundOption: 'black',
+        { aiProvider: 'anthropic', claudeApiKey: 'fake-anthropic-key', backgroundOption: 'black',
           zwiftChat: st.chat || 'off' });
     await page.goto(`${BASE}/pages/announcer.html`);
     await page.waitForTimeout(500);

@@ -58,7 +58,7 @@ section('configuring a provider live updates the dot');
 const placeholder = document.querySelector('#current-commentary .placeholder-text');
 placeholder.textContent = 'Pick an AI provider in settings…';
 check('before: the overlay is paused', auto._classes.has('paused'));
-settingsStore.set('claudeApiKey', 'sk-ant-api03-not-a-real-key');
+settingsStore.set('claudeApiKey', 'fake-anthropic-key');
 check('the dot goes connected', api._classes.has('connected'), [...api._classes].join(' '));
 
 section('F01: configuring a provider with the overlay open STARTS it');
@@ -72,7 +72,7 @@ check('the pause button shows the running state', el('pause-btn')._classes.has('
 // A rider who paused ON PURPOSE and then swaps provider must stay paused.
 settingsStore.set('commentaryPaused', true);
 settingsStore.set('claudeApiKey', '');            // unconfigured again
-settingsStore.set('claudeApiKey', 'sk-ant-api03-another-key');
+settingsStore.set('claudeApiKey', 'fake-anthropic-key-another');
 check('a deliberate pause survives a provider change', auto._classes.has('paused'),
     [...auto._classes].join(' '));
 settingsStore.set('commentaryPaused', false);
@@ -85,7 +85,7 @@ section('F10: the cadence dot describes both triggers, and manual means manual')
     // edge the overlay uses, since isPaused is module state and the store key
     // alone does not move it.
     settingsStore.set('claudeApiKey', '');
-    settingsStore.set('claudeApiKey', 'sk-ant-api03-cadence-key');
+    settingsStore.set('claudeApiKey', 'fake-anthropic-key-cadence');
 
     // Timers are how the lie was load-bearing: restartAutoUpdate() read a
     // stored 0 as 60, because its `|| 60` fell back on the VALUE rather than on
@@ -243,7 +243,7 @@ section('F10: "manual only" also means no unasked-for first line');
     const container = el('current-commentary');
     const fired = () => container._classes.has('streaming');
 
-    settingsStore.set('claudeApiKey', 'sk-ant-api03-first-data-key');
+    settingsStore.set('claudeApiKey', 'fake-anthropic-key-first-data');
     settingsStore.set('eventDriven', false);
     settingsStore.set('updateInterval', 0);
 
@@ -287,7 +287,7 @@ section('F11-F16: what the Data Fields tab actually puts on the wire');
         return sent?.messages?.[0]?.content || '';
     };
 
-    settingsStore.set('claudeApiKey', 'sk-ant-api03-data-fields-key');
+    settingsStore.set('claudeApiKey', 'fake-anthropic-key-data-fields');
     settingsStore.set('powerMode', 'smooth5');
     let text = await speak();
     check('a prompt really was built', /- A Rider/.test(text), text.slice(0, 80));
@@ -381,7 +381,7 @@ section('Zwift chat: nothing is posted unless it was asked for');
         console.info = realInfo;
     };
 
-    settingsStore.set('claudeApiKey', 'sk-ant-api03-chat-key');
+    settingsStore.set('claudeApiKey', 'fake-anthropic-key-chat');
     await speakOnce('Cox launches, and the group cannot hold him.');
     check('a line exists to post', /cannot hold him/.test(shown()), shown().slice(0, 80));
     check('and nothing was posted while the setting is off',

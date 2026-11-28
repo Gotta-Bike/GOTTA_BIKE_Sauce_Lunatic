@@ -79,7 +79,7 @@ await new Promise(r => server.listen(PORT, '127.0.0.1', r));
 // The states
 // ---------------------------------------------------------------------------
 const HOSTED = { aiProvider: 'hosted', hostedBaseUrl: BASE };
-const KEYED = { aiProvider: 'anthropic', claudeApiKey: 'sk-ant-api03-EXAMPLEKEYEXAMPLEKEY' };
+const KEYED = { aiProvider: 'anthropic', claudeApiKey: 'fake-anthropic-key' };
 const GLYPHS = { close: '✕', visibility: '👁', visibility_off: '🙈', volume_up: '🔊', volume_off: '🔇',
                  settings: '⚙', refresh: '↻', pause: '⏸', play_arrow: '▶', content_copy: '⧉' };
 const TEMPLATE = '{raceContext}\n{events}\n{watchingSection}\n{riders}\n{recentLines}';
@@ -96,7 +96,7 @@ export const STATES = [
       note: 'No account: the own-key providers are locked and say why.' },
     { name: '03-api-anthropic-configured', seed: KEYED, tab: 'api-tab' },
     { name: '04-api-compatible-gemini', seed: { aiProvider: 'compatible', compatPreset: 'gemini',
-        compatBaseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', compatApiKey: 'AIzaEXAMPLE', compatModel: 'gemini-2.5-flash' }, tab: 'api-tab' },
+        compatBaseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', compatApiKey: 'fake-gemini-key', compatModel: 'gemini-2.5-flash' }, tab: 'api-tab' },
     { name: '05-api-hosted-disconnected', seed: { ...HOSTED }, tab: 'api-tab' },
     { name: '06-api-hosted-anon-connected', seed: { ...HOSTED, '/gotta-bike-lunatic-device-token': 'lun_mock_device_token', '/gotta-bike-lunatic-quota': 137 }, tab: 'api-tab' },
     // 'luna_' is the account-key prefix tokenKind() recognises; 'lun_' is an

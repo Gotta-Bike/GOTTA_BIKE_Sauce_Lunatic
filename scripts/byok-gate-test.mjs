@@ -154,7 +154,7 @@ r = boot({ seed: { '/gotta-bike-lunatic-device-token': 'luna_discord_account_key
 check('signed in with Discord unlocks it', r.locked === false, r.error);
 check('and the service is not asked', r.healthzCalls === 0, `${r.healthzCalls} call(s)`);
 
-r = boot({ seed: { claudeApiKey: 'sk-ant-api03-already-theirs' } });
+r = boot({ seed: { claudeApiKey: 'fake-anthropic-key-already-theirs' } });
 check('a key stored before the requirement keeps its provider',
     r.locked === false, r.error);
 check('and the service is not asked about that either',
