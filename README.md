@@ -57,7 +57,7 @@ rate of riders around you are sent to whichever service you choose.
 
 ## Install
 
-1. Download the latest zip from [Releases](https://github.com/vincentdavis/GOTTA_BIKE_Sauce_Lunatic/releases).
+1. Download the latest zip from [Releases](https://github.com/Gotta-Bike/GOTTA_BIKE_Sauce_Lunatic/releases).
 2. Unzip into `~/Documents/SauceMods/` so you have
    `SauceMods/GOTTA_BIKE_Sauce_Lunatic/manifest.json`.
 3. Restart Sauce4Zwift, enable the mod, open the **Lunatic Announcer** window.

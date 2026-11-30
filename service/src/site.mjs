@@ -17,7 +17,7 @@ import {
 import { listStyles } from './styles.mjs';
 import { LOGO_SVG } from './logo.mjs';
 
-const REPO = 'https://github.com/vincentdavis/GOTTA_BIKE_Sauce_Lunatic';
+const REPO = 'https://github.com/Gotta-Bike/GOTTA_BIKE_Sauce_Lunatic';
 
 function esc(s) {
     return String(s)
