@@ -69,10 +69,21 @@ await mod.lunaticAnnouncerSettingsMain();
 // whatever the network does. Give it its turns.
 await new Promise(r => setTimeout(r, 50));
 
+// A credential arriving while the window is OPEN, written exactly as the
+// sign-in, paste and sign-out paths write it -- and with no synthetic
+// select 'change' to re-render the gate behind it. That event is what the
+// older tests supplied by hand, and it is the one thing the product never
+// emits on these paths.
+for (const [k, v] of Object.entries(JSON.parse(process.env.CASE_AFTER || '{}'))) {
+    settingsStore.set(k, v);
+}
+await new Promise(r => setTimeout(r, 10));
+
 const sel = document.querySelector('select[name="aiProvider"]');
 const opt = v => sel.children.find(o => o.value === v);
 process.stdout.write(JSON.stringify({
     healthzCalls,
+    provider: settingsStore.get('aiProvider'),
     locked: opt('anthropic').disabled === true && opt('compatible').disabled === true,
     hostedLocked: opt('hosted').disabled === true,
     noteShown: el('byok-locked').hidden === false,
@@ -82,12 +93,13 @@ process.stdout.write(JSON.stringify({
 process.exit(0);
 `;
 
-function boot({ health = '{"ok":true,"accounts":"ready"}', seed = {} } = {}) {
+function boot({ health = '{"ok":true,"accounts":"ready"}', seed = {}, after = {} } = {}) {
     const r = spawnSync(process.execPath, ['--input-type=module', '--eval', CHILD], {
         env: {
             ...process.env,
             CASE_HEALTH: health,
-            CASE_SEED: JSON.stringify({ hostedBaseUrl: SERVICE, ...seed })
+            CASE_SEED: JSON.stringify({ hostedBaseUrl: SERVICE, ...seed }),
+            CASE_AFTER: JSON.stringify(after)
         },
         encoding: 'utf8',
         timeout: 15_000
@@ -159,6 +171,57 @@ check('a key stored before the requirement keeps its provider',
     r.locked === false, r.error);
 check('and the service is not asked about that either',
     r.healthzCalls === 0, `${r.healthzCalls} call(s)`);
+
+// ---------------------------------------------------------------------------
+section('a credential arriving while the window is open lifts the gate');
+// The headline flow of the whole feature. renderByokLock() ran only from the
+// provider/preset change handler, so a rider who signed in watched the Account
+// tab say "your own API key unlocked" while the AI Provider tab kept both
+// options greyed out -- with no way to repair it from inside the window,
+// because the only trigger was a change on a select whose other options were
+// disabled.
+r = boot({ after: { '/gotta-bike-lunatic-device-token': 'luna_signed_in_just_now' } });
+check('signing in unlocks the own-key options there and then',
+    r.locked === false, r.error);
+check('and takes the lock note down with them', r.noteShown === false);
+
+// The mirror: signing out must put the gate back, not leave it standing.
+r = boot({ seed: { '/gotta-bike-lunatic-device-token': 'luna_account_key' },
+           after: { '/gotta-bike-lunatic-device-token': '' } });
+check('signing out puts it back', r.locked === true, r.error);
+check('and says why again', r.noteShown === true);
+
+// ---------------------------------------------------------------------------
+section('a provider that already works is grandfathered, key or no key');
+const OLLAMA = { aiProvider: 'compatible', compatPreset: 'ollama',
+    compatBaseUrl: 'http://localhost:11434/v1', compatModel: 'llama3.2', compatApiKey: '' };
+r = boot({ seed: OLLAMA });
+check('a keyless local Ollama keeps its provider', r.provider === 'compatible',
+    String(r.provider ?? r.error));
+check('and the option stays pickable', r.locked === false);
+// It is unlocked by its own right, so there is nothing to ask the service.
+check('and the service is not asked about it', r.healthzCalls === 0, `${r.healthzCalls} call(s)`);
+
+// Not vacuous: a provider that is NOT configured is still demoted.
+r = boot({ seed: { aiProvider: 'anthropic', claudeApiKey: '' } });
+check('an unconfigured locked provider is still moved to one that works',
+    r.provider === 'hosted', String(r.provider ?? r.error));
+
+// ---------------------------------------------------------------------------
+section('the demotion waits for the service to say whether the gate applies');
+// It used to run synchronously at boot, so the first open against the very
+// deployment this exemption exists for destroyed the rider's choice and then
+// unlocked the options it had just moved them off.
+r = boot({ health: '{"ok":true,"accounts":"not-configured"}',
+           seed: { aiProvider: 'anthropic', claudeApiKey: '' } });
+check('on a service with no accounts the choice survives',
+    r.provider === 'anthropic', String(r.provider ?? r.error));
+check('with the options unlocked, not disabled', r.locked === false);
+
+// An unreachable service fails closed, so the demotion still happens.
+r = boot({ health: 'unreachable', seed: { aiProvider: 'anthropic', claudeApiKey: '' } });
+check('an unreachable service still demotes, as failing closed requires',
+    r.provider === 'hosted', String(r.provider ?? r.error));
 
 console.log(bad ? `\n${bad} check(s) failed.` : '\nall checks passed');
 process.exit(bad ? 1 : 0);

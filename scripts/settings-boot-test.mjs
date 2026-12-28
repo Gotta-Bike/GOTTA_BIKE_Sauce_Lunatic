@@ -105,7 +105,18 @@ check('and says what to do', /Not configured — paste an API key/.test(el('api-
     fire(sel, 'change');
 }
 check('it is not tinted green', !el('api-info').className.includes('connected'), el('api-info').className);
-check('the "No key?" hint shows on a keyed provider', el('no-key-hint').hidden === false);
+// While the own-key options are LOCKED the hint stays down: it would sit
+// directly above #byok-locked saying a weaker version of the same thing. It
+// comes back as soon as the rider is allowed to add a key.
+check('the "No key?" hint stays down while the gate is up', el('no-key-hint').hidden === true);
+{
+    const token = settingsStore.get(TOKEN_KEY);
+    settingsStore.set(TOKEN_KEY, 'luna_unlocks_the_gate');
+    check('and shows once a keyless provider is actually pickable',
+        el('no-key-hint').hidden === false);
+    check('with the lock note gone', el('byok-locked').hidden === true);
+    settingsStore.set(TOKEN_KEY, token || '');
+}
 fire(el('test-api-btn'), 'click');
 check('testing with no key says what to paste', el('api-test-status').textContent === 'Paste your Anthropic API key first.',
     el('api-test-status').textContent);
@@ -117,6 +128,25 @@ check('the box says saved, not tested', el('api-status-text').textContent === 'K
 check('still not green', el('api-info').className === 'api-info untested', el('api-info').className);
 check('the No key? hint goes away', el('no-key-hint').hidden === true);
 check('so does the Settings nudge', el('setup-nudge').hidden === true);
+{
+    // On hosted the blocker is a CONNECTION, which lives on the Account tab;
+    // the AI Provider tab's own status line just tells them to go there. The
+    // nudge used to send a fresh install to that tab regardless.
+    const sel = document.querySelector('select[name="aiProvider"]');
+    const key = settingsStore.get('claudeApiKey');
+    const link = () => el('setup-nudge').querySelector('[data-goto-tab]');
+    settingsStore.set('claudeApiKey', '');
+    sel.value = 'hosted';
+    fire(sel, 'change');
+    check('the nudge sends an unconfigured hosted rider to Account',
+        link().dataset.gotoTab === 'account-tab', String(link().dataset.gotoTab));
+    sel.value = 'anthropic';
+    fire(sel, 'change');
+    check('and still to AI Provider where a key is what is missing',
+        link().dataset.gotoTab === 'api-tab', String(link().dataset.gotoTab));
+    settingsStore.set('claudeApiKey', key);
+    fire(sel, 'change');
+}
 check('no next-step until something actually connects', el('api-next-step').hidden === true);
 
 // Only a successful REQUEST may turn the box green. Drive the real Test

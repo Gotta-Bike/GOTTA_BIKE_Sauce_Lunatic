@@ -9,8 +9,10 @@
  * continuously, so shouldFireNow()'s "a moderate event, once 25s have passed"
  * branch was satisfied on essentially every tick. A metronome wearing the
  * costume of event detection — and one that spent the whole anonymous monthly
- * allowance in a single ride, while an ATTACK arrived as the third line of an
- * EVENTS block behind two gap drifts.
+ * allowance in a single ride on drift rather than on racing. (It did NOT, as
+ * this header once claimed, push an ATTACK to third in the EVENTS block:
+ * buildEventsText() sorts by score, so an ATTACK is always first. The cost was
+ * the call itself.)
  *
  * Nothing in the suite could see this. overlay-boot-test.mjs drives `nearby`
  * in a tight loop, so every sample carries the same millisecond, sampleAgo()
@@ -77,7 +79,8 @@ const me = { athleteId: 99, gap: 0, watching: true,
     stats: { power: { smooth: { 5: 300, 60: 300 } } } };
 
 /**
- * The scenario. Rider 1 drifts off the back at 0.4 s/s — fast enough to clear
+ * The scenario. Rider 1 rides away up the road at 0.4 s/s — a NEGATIVE gap,
+ * per the convention noted on the rider() helper above — fast enough to clear
  * GAP_OPENING's 3-seconds-in-ten, deliberately short of DROPPED's 5, which is
  * exactly the everyday pack drift that was buying a call every 25 seconds.
  * Rider 2 sits steady. Nobody attacks and nobody cracks unless the case says.

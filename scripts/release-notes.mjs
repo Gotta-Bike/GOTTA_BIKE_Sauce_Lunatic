@@ -93,7 +93,13 @@ export function formatNotes({ tag, prev, subjects }) {
     const listed = ORDER.reduce((n, h) => n + buckets[h].length, 0);
     const out = [`## What changed in ${tag}`, ''];
     if (prev) out.push(`Since ${prev}.`, '');
-    if (!listed) out.push('Nothing but the version bump since the previous release.', '');
+    // `listed` is 0 both when every subject was dropped as a version bump and
+    // when there were no subjects at all. Only the first is a bump.
+    if (!listed) {
+        out.push(subjects.length
+            ? 'Nothing but the version bump since the previous release.'
+            : 'No commits since the previous release.', '');
+    }
     for (const heading of ORDER) {
         if (!buckets[heading].length) continue;
         out.push(`### ${heading}`, ...buckets[heading].map(l => `- ${l}`), '');

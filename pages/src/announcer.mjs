@@ -273,6 +273,14 @@ function migrateLegacySettings() {
         if (candidates.length) {
             candidates.sort((a, b) => (b.gotta - a.gotta) || (b.ts - a.ts));
             common.settingsStore.set(null, candidates[0].bag);
+            // A whole-bag replace drops whatever setDefault() wrote, and
+            // DEFAULT_PROVIDER is 'hosted' now -- so a bag that is a candidate
+            // only BECAUSE it carries claudeApiKey would resolve to hosted and
+            // leave that key unread, with the dropdown saying "Lunatic hosted
+            // (free, no key)" above a filled-in Anthropic field.
+            if (!common.settingsStore.get('aiProvider')) {
+                common.settingsStore.set('aiProvider', 'anthropic');
+            }
             console.info('[Lunatic] recovered settings from a previous Live Commentary window');
         }
         const c = common.settingsStore.get(LEGACY_COST_KEY);
@@ -1245,8 +1253,11 @@ const SCORES = { ATTACK: 10, CATCH: 8, DROPPED: 8, CRACKING: 7, GAP_OPENING: 6, 
  * event, wait 25s" branch degenerated into a 25-second metronome. The service
  * logs for a 41-minute ride show 78 calls at a near-perfect 31s spacing — that
  * branch plus the stream — which is the whole anonymous monthly allowance in
- * one ride, and it meant an ATTACK arrived as the third line of an EVENTS block
- * behind two gap drifts instead of getting a line to itself.
+ * one ride, and it spent that allowance on drift rather than on racing.
+ * (An earlier version of this note said an ATTACK "arrived third in an EVENTS
+ * block behind two gap drifts". That was wrong: buildEventsText() sorts by
+ * score and ATTACK is 10 against these two at 6, so an ATTACK in the block is
+ * always first. What the metronome actually cost was the call itself.)
  *
  * They stay in `pendingEvents`: buildEventsText() still puts them in the
  * prompt, so the announcer can describe a gap while it is speaking anyway.
@@ -1848,9 +1859,15 @@ function quotaSentence(q = quotaInfo()) {
     const resets = when ? ` — resets ${when}` : '';
     // Keep this aligned with the service's own refusal text (quota.mjs), or the
     // two windows tell a rider to do different things.
+    // An anonymous rider is exactly the rider the BYOK gate locks out, so
+    // "or use your own API key" sent them to two greyed-out options. Only say
+    // it where it is true: on a service that cannot do accounts the gate does
+    // not apply, and signing in lifts it everywhere else.
     const remedy = tier === 'account'
         ? ' Use your own API key on the AI Provider tab to keep going.'
-        : ' Sign in with Discord for a bigger allowance, or use your own API key.';
+        : byokUnlocked()
+            ? ' Sign in with Discord for a bigger allowance, or use your own API key.'
+            : ' Sign in with Discord for a bigger allowance, which also unlocks your own API key.';
 
     if (remaining <= 0) {
         return { text: `0 of ${limit ?? '?'} free calls left${resets}.${remedy}`, level: 'error' };
@@ -2054,12 +2071,9 @@ export async function lunaticAnnouncerSettingsMain() {
     migrateModelSetting();
     // Before setupDataFields() reads powerMode into the select.
     migrateDataFields();
-    // A rider left pointing at a provider they can no longer choose, with no
-    // key to grandfather them in, is pointing at nothing. Move them to the one
-    // that works rather than leaving a dead selection they cannot re-pick.
-    if (!byokUnlocked() && activeProviderId() !== 'hosted') {
-        common.settingsStore.set('aiProvider', 'hosted');
-    }
+    // The demotion that used to live here now runs from probeAccounts(), once
+    // the service has said whether the gate applies at all. See
+    // demoteLockedProvider().
 
     // Initialize settings form — the returned callback MUST be invoked (the
     // trailing ()) or fields never load and every edit throws before saving.
@@ -2130,6 +2144,16 @@ export async function lunaticAnnouncerSettingsMain() {
         // fields) write the store directly and never called this before, so
         // a rider could swap models after a passing test and keep the green.
         if (PROVIDER_SETTING_KEYS.some(k => changed.has(k))) {
+            // DEVICE_TOKEN_KEY, claudeApiKey, compatApiKey and hostedBaseUrl
+            // are all in this list and all are inputs to byokUnlocked(), but
+            // nothing re-rendered the gate when they moved. A rider who had
+            // just signed in with Discord -- the one action the Account tab
+            // exists to sell -- found both own-key options still greyed out
+            // under "needs a Lunatic account", with no way to repair the view
+            // from inside the window: the only other trigger is a `change` on
+            // a select whose other two options are disabled. Sign-out had the
+            // mirror bug, leaving them enabled with no credential at all.
+            renderByokLock();
             updateApiInfo();
             renderPromptProviderNote();
             renderHelpLink();
@@ -2162,7 +2186,15 @@ export async function lunaticAnnouncerSettingsMain() {
  */
 function byokUnlockedByOwnRight() {
     if (tokenKind(common.settingsStore.get(DEVICE_TOKEN_KEY)) === 'discord') return true;
-    return !!(common.settingsStore.get('claudeApiKey') || common.settingsStore.get('compatApiKey'));
+    if (common.settingsStore.get('claudeApiKey') || common.settingsStore.get('compatApiKey')) return true;
+    // A provider that already WORKS is grandfathered whether or not it needed
+    // a key. `compatible.isConfigured` wants a model and a base URL and no key
+    // at all, because COMPATIBLE_PRESETS.ollama is keyOptional -- so a working
+    // local Ollama has an empty key field, read as "nothing to grandfather",
+    // and the boot demotion took their provider away and then disabled the
+    // option they would have re-picked.
+    const id = activeProviderId();
+    return id !== 'hosted' && providerFor(id).isConfigured(k => common.settingsStore.get(k));
 }
 
 /**
@@ -2190,9 +2222,18 @@ function byokUnlocked() {
     return byokUnlockedByOwnRight() || serviceCannotDoAccounts();
 }
 
-/** Remember that this service cannot sign anyone in, and re-render the gate. */
-function noteNoAccounts(reason) {
+/**
+ * Remember that this service cannot sign anyone in, and re-render the gate.
+ *
+ * `askedUrl` is the service the answer came from. The probe and the sign-in
+ * both await a network round trip, and the rider can edit Service URL while
+ * one is in flight -- filing A's answer against B would unlock the own-key
+ * providers on a service that does do accounts, which is the exact travel the
+ * URL key exists to prevent.
+ */
+function noteNoAccounts(reason, askedUrl) {
     const url = promptUpdates.serviceUrlFor(common.settingsStore);
+    if (askedUrl && askedUrl !== url) return;
     const found = common.settingsStore.get(NO_ACCOUNTS_KEY);
     // Both windows wake on a store write; do not wake them to say the same.
     if (found?.url === url && found?.reason === reason) return;
@@ -2201,9 +2242,29 @@ function noteNoAccounts(reason) {
 }
 
 /** It can, after all: a deployment that has since been given a Discord app. */
-function clearNoAccounts() {
+function clearNoAccounts(askedUrl) {
+    if (askedUrl && askedUrl !== promptUpdates.serviceUrlFor(common.settingsStore)) return;
     if (!common.settingsStore.get(NO_ACCOUNTS_KEY)) return;
     common.settingsStore.set(NO_ACCOUNTS_KEY, null);
+    renderByokLock();
+}
+
+/**
+ * A rider left pointing at a provider they can no longer choose, with no key
+ * to grandfather them in, is pointing at nothing: move them to the one that
+ * works rather than leaving a dead selection they cannot re-pick.
+ *
+ * Runs only after probeAccounts() has answered. At boot it fired before the
+ * probe could say the gate did not apply, so the first settings open against a
+ * deployment with no Discord app -- the deployment this exemption exists for --
+ * destroyed the rider's provider choice and then unlocked the options it had
+ * just moved them off.
+ */
+function demoteLockedProvider() {
+    if (byokUnlocked() || activeProviderId() === 'hosted') return;
+    common.settingsStore.set('aiProvider', 'hosted');
+    const sel = document.querySelector('select[name="aiProvider"]');
+    if (sel) sel.value = 'hosted';
     renderByokLock();
 }
 
@@ -2223,10 +2284,10 @@ function renderByokLock() {
     // first version hid it on exactly the screen where a rider is sitting on a
     // locked provider wondering why they cannot pick it.
     if (note) note.hidden = unlocked;
-    // It would otherwise sit directly above the lock note saying a weaker
-    // version of the same thing.
-    const noKeyHint = document.getElementById('no-key-hint');
-    if (noKeyHint && !unlocked) noKeyHint.hidden = true;
+    // #no-key-hint is renderApiInfo()'s to set -- it runs after this one in
+    // applyVisibility() and used to re-show the hint directly above the lock
+    // note, saying a weaker version of the same thing. The condition lives
+    // there now rather than being fought from here.
     // "Sign in to unlock your own API key" is untrue on a service that cannot
     // sign anyone in: the key is already available there, and pressing Sign in
     // would only 503. The other two benefits are untrue there as well, but they
@@ -2544,9 +2605,19 @@ function renderApiInfo() {
                     : 'Speech is off; turn it on under Settings › Announcer Audio.');
         }
     }
-    // A rider with no key, looking at a provider that needs one.
-    if (noKeyHint) noKeyHint.hidden = configured || providerId === 'hosted';
-    if (nudge) nudge.hidden = configured;
+    // A rider with no key, looking at a provider that needs one -- but not
+    // while the own-key options are locked, where it would sit directly above
+    // #byok-locked saying a weaker version of the same thing.
+    if (noKeyHint) noKeyHint.hidden = configured || providerId === 'hosted' || !byokUnlocked();
+    if (nudge) {
+        nudge.hidden = configured;
+        // DEFAULT_PROVIDER is 'hosted', so a fresh install's blocker is a
+        // connection, and that lives on the Account tab. Sending them to AI
+        // Provider lands them on a tab whose own status line only tells them
+        // to go somewhere else.
+        const link = nudge.querySelector('[data-goto-tab]');
+        if (link) link.dataset.gotoTab = providerId === 'hosted' ? 'account-tab' : 'api-tab';
+    }
 }
 
 /**
@@ -2919,6 +2990,10 @@ function setupHostedControls() {
     /** Drive a pairing to its end, from a fresh start or a resumed one. */
     async function runPairing(run) {
         if (signingIn) return;              // one flow at a time
+        // A sign-in can be in flight for fifteen minutes, which is ample time
+        // to edit Service URL. Whatever this attempt learns belongs to the
+        // service it was started against.
+        const asked = promptUpdates.serviceUrlFor(common.settingsStore);
         pairingAbort = new AbortController();
         setPending(true);
         setStatus('Waiting for Discord…', 'loading');
@@ -2936,7 +3011,7 @@ function setupHostedControls() {
                 // the own-key providers behind an account would strand the
                 // rider with nothing. Unlock them and say so -- a bare
                 // "unavailable" gives them no next step.
-                noteNoAccounts(err.status === 503 ? 'pair-start-refused' : 'pair-start-failed');
+                noteNoAccounts(err.status === 503 ? 'pair-start-refused' : 'pair-start-failed', asked);
                 setStatus(`${err.message} Your own API key is unlocked instead — pick ` +
                     'Anthropic or OpenAI-compatible on the AI Provider tab.', 'warn');
             }
@@ -3056,14 +3131,21 @@ function setupHostedControls() {
      */
     async function probeAccounts() {
         if (byokUnlockedByOwnRight()) return;
+        const asked = promptUpdates.serviceUrlFor(common.settingsStore);
+        let accounts = null;
         try {
             const health = await getJson('/healthz');
-            if (typeof health?.accounts !== 'string') return;
-            if (health.accounts === 'ready') clearNoAccounts();
-            else noteNoAccounts(health.accounts);
+            if (typeof health?.accounts === 'string') accounts = health.accounts;
         } catch {
             // Offline, no service URL yet, or a deployment without /healthz.
+            // Fails closed: `accounts` stays null and the gate is unchanged.
         }
+        // Outside the try on purpose. These write the store and re-render, and
+        // a throw from either is a bug worth seeing -- not a network condition
+        // the catch above exists to absorb.
+        if (accounts === 'ready') clearNoAccounts(asked);
+        else if (accounts) noteNoAccounts(accounts, asked);
+        demoteLockedProvider();
     }
     probeAccounts();
 

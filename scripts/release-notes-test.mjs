@@ -65,8 +65,13 @@ section('the awkward ones');
         !first.includes('Since '), first.split('\n').slice(0, 4).join(' / '));
     check('but still lists its commits', first.includes('- the first one'));
 
+    // No commits at all is NOT a version bump: a tag moved onto the same
+    // commit as prev gets here, and saying "nothing but the version bump"
+    // claims a bump that did not happen.
     const empty = formatNotes({ tag: 'v0.9.0', prev: 'v0.8.9', subjects: [] });
-    check('nothing to say says so', empty.includes('Nothing but the version bump'));
+    check('nothing to say says so', empty.includes('No commits since the previous release'), empty);
+    check('and does not claim a bump that did not happen',
+        !empty.includes('Nothing but the version bump'));
     check('and still carries the install steps', empty.includes('## Install'));
 
     // v0.9.0 shipped with a bullet reading "- 0.9.0": every release has a

@@ -15,8 +15,9 @@ a one-line race call. Lines fire when something happens, not on a timer.
 
 ## Features
 
-- **Event-driven commentary.** Attacks, splits, catches and riders going backwards
-  trigger a call. A fixed clock does not.
+- **Event-driven commentary.** Attacks, riders cracking, catches and riders dropped
+  trigger a call. Ordinary gap drift does not — it rides along in the prompt
+  instead. The clock is only a longest-silence floor behind that.
 - **Spoken aloud, on by default.** Sentences are spoken as they stream in, so audio
   starts at the first sentence. Uses the voices built into your computer, on macOS
   and Windows alike — no extra API, no round trip.

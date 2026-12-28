@@ -15,7 +15,8 @@ as the "Live Commentary" window.
 ```
 manifest.json              mod metadata + the single window definition
 pages/announcer.html       overlay window
-pages/announcer-settings.html  settings (Settings/API/Prompts/Data/Help tabs)
+pages/announcer-settings.html  settings (Account/Settings/AI Provider/Voices/Data/Help tabs;
+                           Account is first and where the window opens)
 pages/src/announcer.mjs    all logic (~3000 lines)
 pages/src/prompts.mjs      the built-in announcer voices (leaf module)
 pages/src/prompt-library.mjs   the rider's own prompts + the server cache; takes the store
@@ -262,8 +263,10 @@ Both HTML files import the same module and call different entry points:
   somebody almost continuously. Scoring 6, they satisfied `shouldFireNow()`'s "moderate event,
   wait 25s" branch on essentially every tick, so event-driven mode *was* a 25-second metronome —
   the live service logged a 41-minute ride as 78 calls at a near-perfect 31s spacing, the whole
-  anonymous monthly allowance in one ride, with an ATTACK arriving third in an EVENTS block behind
-  two gap drifts. They stay in `pendingEvents` and still reach the prompt; they no longer buy the
+  anonymous monthly allowance in one ride, spent on drift rather than on racing. (This note used
+  to add "with an ATTACK arriving third in an EVENTS block behind two gap drifts". That was never
+  true: `buildEventsText()` sorts by score and ATTACK is 10 against these two at 6, so an ATTACK
+  in the block is always first. What the metronome cost was the call, not the running order.) They stay in `pendingEvents` and still reach the prompt; they no longer buy the
   call. The score gates are untouched — they are the tier policy, and a future kind scored 6 that
   IS worth a call should still trip them.
 - **A cadence test has to own the clock.** `overlay-boot-test.mjs` drives `nearby` in a tight

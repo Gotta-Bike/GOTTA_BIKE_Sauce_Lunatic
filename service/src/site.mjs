@@ -143,9 +143,11 @@ time, reacting to what actually happens on the road rather than to a timer.</p>
 <h2>Choose how it talks to an AI</h2>
 <p>Three options, on the <strong>AI Provider</strong> tab of the settings window. You can
 switch between them whenever you like.</p>
-<p>The hosted option needs nothing but a connection. <strong>Using your own API key needs a
-free account</strong>${accounts ? ' &mdash; sign in with Discord on the <strong>Account</strong> tab first' : ''}.
-A key you had stored before that requirement existed keeps working untouched.</p>
+<p>The hosted option needs nothing but a connection.${accounts
+  ? ' <strong>Using your own API key needs a free account</strong> &mdash; sign in with Discord on ' +
+    'the <strong>Account</strong> tab first. A key you had stored before that requirement existed ' +
+    'keeps working untouched.'
+  : ' Your own API key needs no account on this service, which has no Discord sign-in configured.'}</p>
 
 <div class="card">
   <h3>Lunatic hosted — free, no API key</h3>
